@@ -28,17 +28,37 @@ MOON_RADIUS_KM = 1737.4
 SUN_RADIUS_KM = 696340.0
 
 WINGSPANS = {
-    'A318': 34.1, 'A319': 35.8, 'A320': 35.8, 'A321': 35.8,
-    'A332': 60.3, 'A333': 60.3, 'A339': 64.0, 'A359': 64.7, 'A35K': 64.7,
-    'A388': 79.8, 'B737': 35.8, 'B738': 35.8, 'B739': 35.8, 'B38M': 35.9,
-    'B744': 64.4, 'B748': 68.4, 'B752': 38.0, 'B763': 47.6, 'B772': 60.9,
-    'B77W': 64.8, 'B788': 60.1, 'B789': 60.1, 'B78X': 60.1, 'E190': 28.7,
-    'E195': 28.7, 'CRJ9': 24.9, 'AT76': 27.0, 'CONC': 25.6, 'A400': 42.4,
-    'C17': 51.75, 'C130': 40.4, 'B52': 56.4
+    'A318': 34.1, 'A319': 35.8, 'A320': 35.8, 'A20N': 35.8, 'A321': 35.8, 'A21N': 35.8,
+    'A306': 44.8, 'A310': 43.9, 'A332': 60.3, 'A333': 60.3, 'A339': 64.0,
+    'A343': 60.3, 'A346': 63.5, 'A359': 64.7, 'A35K': 64.7, 'A388': 79.8,
+    'BCS1': 35.1, 'BCS3': 35.1, 'B737': 35.8, 'B738': 35.8, 'B739': 35.8,
+    'B38M': 35.9, 'B39M': 35.9, 'B744': 64.4, 'B748': 68.4, 'B752': 38.0,
+    'B763': 47.6, 'B772': 60.9, 'B77W': 64.8, 'B788': 60.1, 'B789': 60.1, 'B78X': 60.1,
+    'E170': 26.0, 'E175': 26.0, 'E190': 28.7, 'E195': 28.7, 'E290': 33.7, 'E295': 35.1,
+    'CRJ9': 24.9, 'CRJX': 26.2, 'AT45': 24.6, 'AT76': 27.0, 'DH8D': 28.4,
+    'C56X': 17.2, 'GLEX': 28.7, 'FA7X': 26.2, 'PC12': 16.3, 'CONC': 25.6,
+    'A400': 42.4, 'C17': 51.75, 'C130': 40.4, 'B52': 56.4
 }
 
 def get_wingspan(model_icao):
     return WINGSPANS.get(model_icao, 35.8)
+
+def get_moon_phase_name(phase_deg, illum_pct):
+    if illum_pct <= 2.0:
+        return "Nueva"
+    if illum_pct >= 98.0:
+        return "Llena"
+    if 82.0 <= phase_deg <= 98.0:
+        return "Cuarto Crec."
+    if 262.0 <= phase_deg <= 278.0:
+        return "Cuarto Meng."
+    if phase_deg < 90.0:
+        return "Creciente"
+    if phase_deg < 180.0:
+        return "Gibosa Crec."
+    if phase_deg < 270.0:
+        return "Gibosa Meng."
+    return "Menguante"
 
 def calculate_atmosphere(alt_m):
     p_mbar = 1013.25 * math.pow((1.0 - 2.25577e-5 * max(0.0, alt_m)), 5.25588)
@@ -64,33 +84,42 @@ def diff_angle_deg(a, b):
 
 def geodetic_to_ecef(lat_deg, lon_deg, h_m):
     lat, lon = math.radians(lat_deg), math.radians(lon_deg)
-    n = WGS84_A / math.sqrt(1.0 - WGS84_E2 * (math.sin(lat) ** 2))
-    x = (n + h_m) * math.cos(lat) * math.cos(lon)
-    y = (n + h_m) * math.cos(lat) * math.sin(lon)
-    z = (n * (1.0 - WGS84_E2) + h_m) * math.sin(lat)
+    sin_lat = math.sin(lat)
+    cos_lat = math.cos(lat)
+    n = WGS84_A / math.sqrt(1.0 - WGS84_E2 * (sin_lat * sin_lat))
+    x = (n + h_m) * cos_lat * math.cos(lon)
+    y = (n + h_m) * cos_lat * math.sin(lon)
+    z = (n * (1.0 - WGS84_E2) + h_m) * sin_lat
     return x, y, z
 
-def ecef_to_enu(x, y, z, lat0_deg, lon0_deg, h0_m):
+def make_enu_converter(lat0_deg, lon0_deg, h0_m):
     x0, y0, z0 = geodetic_to_ecef(lat0_deg, lon0_deg, h0_m)
-    dx, dy, dz = x - x0, y - y0, z - z0
     lat0, lon0 = math.radians(lat0_deg), math.radians(lon0_deg)
     sin_l, cos_l = math.sin(lat0), math.cos(lat0)
     sin_o, cos_o = math.sin(lon0), math.cos(lon0)
-    e = -sin_o * dx + cos_o * dy
-    n = -sin_l * cos_o * dx - sin_l * sin_o * dy + cos_l * dz
-    u = cos_l * cos_o * dx + cos_l * sin_o * dy + sin_l * dz
-    return e, n, u
+
+    def convert(x, y, z):
+        dx, dy, dz = x - x0, y - y0, z - z0
+        e = -sin_o * dx + cos_o * dy
+        n = -sin_l * cos_o * dx - sin_l * sin_o * dy + cos_l * dz
+        u = cos_l * cos_o * dx + cos_l * sin_o * dy + sin_l * dz
+        return e, n, u
+
+    return convert
+
+def ecef_to_enu(x, y, z, lat0_deg, lon0_deg, h0_m):
+    return make_enu_converter(lat0_deg, lon0_deg, h0_m)(x, y, z)
 
 def enu_to_az_alt(e, n, u):
     ground = math.hypot(e, n)
     az = (math.degrees(math.atan2(e, n)) + 360.0) % 360.0
     alt = math.degrees(math.atan2(u, max(1e-3, ground)))
-    slant = math.sqrt(e**2 + n**2 + u**2)
+    slant = math.sqrt(e * e + n * n + u * u)
     return az, alt, slant
 
 def angular_separation(az1, alt1, az2, alt2):
     r1, r2 = math.radians(alt1), math.radians(alt2)
-    cos_d = math.sin(r1)*math.sin(r2) + math.cos(r1)*math.cos(r2)*math.cos(math.radians(az1 - az2))
+    cos_d = math.sin(r1) * math.sin(r2) + math.cos(r1) * math.cos(r2) * math.cos(math.radians(az1 - az2))
     return math.degrees(math.acos(max(-1.0, min(1.0, cos_d))))
 
 def propagate_geodetic_position(lat_deg, lon_deg, ground_speed_ms, track_deg, dt_seconds):
@@ -100,13 +129,16 @@ def propagate_geodetic_position(lat_deg, lon_deg, ground_speed_ms, track_deg, dt
     lat_r = math.radians(lat_deg)
     lon_r = math.radians(lon_deg)
 
-    sin_lat_future = math.sin(lat_r) * math.cos(d_r) + math.cos(lat_r) * math.sin(d_r) * math.cos(track_r)
+    sin_lat, cos_lat = math.sin(lat_r), math.cos(lat_r)
+    sin_dr, cos_dr = math.sin(d_r), math.cos(d_r)
+
+    sin_lat_future = sin_lat * cos_dr + cos_lat * sin_dr * math.cos(track_r)
     sin_lat_future = max(-1.0, min(1.0, sin_lat_future))
     lat_future_r = math.asin(sin_lat_future)
 
     lon_future_r = lon_r + math.atan2(
-        math.sin(track_r) * math.sin(d_r) * math.cos(lat_r),
-        math.cos(d_r) - math.sin(lat_r) * math.sin(lat_future_r)
+        math.sin(track_r) * sin_dr * cos_lat,
+        cos_dr - sin_lat * math.sin(lat_future_r)
     )
     return math.degrees(lat_future_r), math.degrees(lon_future_r)
 
@@ -254,12 +286,14 @@ def get_data():
         
         raw_ac, source_feed, feed_age = get_live_aircraft(lat, lon)
         now_epoch = time.time()
-        t_now = ts.from_datetime(datetime.fromtimestamp(now_epoch, timezone.utc))
+        dt_now = datetime.fromtimestamp(now_epoch, timezone.utc)
+        t_now = ts.from_datetime(dt_now)
         topos_loc = wgs84.latlon(lat, lon, elevation_m=alt)
         obs_loc = earth + topos_loc
         p_mbar, t_c = calculate_atmosphere(alt)
+        to_enu = make_enu_converter(lat, lon, alt)
 
-        # Astrometría Lunar
+        # Astrometría Lunar + Iluminación y Fase
         app_moon = obs_loc.at(t_now).observe(moon).apparent()
         m_alt, m_az, m_dist = app_moon.altaz(pressure_mbar=p_mbar, temperature_C=t_c)
         moon_az0 = float(m_az.degrees)
@@ -267,6 +301,15 @@ def get_data():
         moon_dist_km = max(1000.0, float(m_dist.km))
         moon_radius_deg = float(math.degrees(math.asin(min(1.0, MOON_RADIUS_KM / moon_dist_km))))
         moon_is_visible = bool(moon_alt0 > -0.5)
+
+        try:
+            moon_illum_frac = float(app_moon.fraction_illuminated(sun))
+        except Exception:
+            moon_illum_frac = float(almanac.fraction_illuminated(eph, 'moon', t_now))
+        moon_illum_pct = round(max(0.0, min(100.0, moon_illum_frac * 100.0)), 1)
+        moon_phase_deg = float(almanac.moon_phase(eph, t_now).degrees) % 360.0
+        moon_waxing = bool(moon_phase_deg < 180.0)
+        moon_phase_name = get_moon_phase_name(moon_phase_deg, moon_illum_pct)
 
         # Astrometría Solar
         app_sun = obs_loc.at(t_now).observe(sun).apparent()
@@ -277,8 +320,7 @@ def get_data():
         sun_radius_deg = float(math.degrees(math.asin(min(1.0, SUN_RADIUS_KM / sun_dist_km))))
         sun_is_visible = bool(sun_alt0 > -0.5)
 
-        dt_future = datetime.now(timezone.utc) + timedelta(seconds=300)
-        t_300 = ts.from_datetime(dt_future)
+        t_300 = ts.from_datetime(dt_now + timedelta(seconds=300))
         
         d_az_dt_moon, d_alt_dt_moon = 0.0, 0.0
         if moon_is_visible:
@@ -299,19 +341,20 @@ def get_data():
             c = _EVENT_CACHE.get(ck)
             if c and c[2] > now_epoch + 1.0 and now_epoch - c[3] < 120.0:
                 return c[0], c[1], max(0, int(c[2] - now_epoch))
+            if len(_EVENT_CACHE) > 200:
+                _EVENT_CACHE.clear()
             try:
-                t_end = ts.from_datetime(datetime.now(timezone.utc) + timedelta(hours=36))
+                t_end = ts.from_datetime(dt_now + timedelta(hours=36))
                 f_rs = almanac.risings_and_settings(eph, body_obj, topos_loc)
                 times_rs, events_rs = almanac.find_discrete(t_now, t_end, f_rs)
-                now_utc = datetime.now(timezone.utc)
                 for t_e, ev in zip(times_rs, events_rs):
                     dt_e = t_e.utc_datetime()
                     if is_vis and ev == 0:
-                        res = ("SET", dt_e.strftime('%H:%M UTC'), max(0, int((dt_e - now_utc).total_seconds())))
+                        res = ("SET", dt_e.strftime('%H:%M UTC'), max(0, int((dt_e - dt_now).total_seconds())))
                         _EVENT_CACHE[ck] = (res[0], res[1], now_epoch + res[2], now_epoch)
                         return res
                     elif not is_vis and ev == 1:
-                        res = ("RISE", dt_e.strftime('%H:%M UTC'), max(0, int((dt_e - now_utc).total_seconds())))
+                        res = ("RISE", dt_e.strftime('%H:%M UTC'), max(0, int((dt_e - dt_now).total_seconds())))
                         _EVENT_CACHE[ck] = (res[0], res[1], now_epoch + res[2], now_epoch)
                         return res
             except Exception:
@@ -322,6 +365,8 @@ def get_data():
         sun_ev_type, sun_ev_str, sun_ev_sec = get_next_event(sun, sun_is_visible)
 
         aircraft_results = []
+        phi = (1.0 + math.sqrt(5.0)) / 2.0
+        resphi = 2.0 - phi
 
         for ac in raw_ac:
             raw_lat = ac.get('lat')
@@ -366,7 +411,7 @@ def get_data():
                 ac_lat, ac_lon = propagate_geodetic_position(ac_lat, ac_lon, speed_ms, track_val, total_lead)
                 alt_m += vr_ms * total_lead
 
-            e0, n0, u0 = ecef_to_enu(*geodetic_to_ecef(ac_lat, ac_lon, alt_m), lat, lon, alt)
+            e0, n0, u0 = to_enu(*geodetic_to_ecef(ac_lat, ac_lon, alt_m))
             cur_az, cur_geom_alt, cur_range = enu_to_az_alt(e0, n0, u0)
             
             refr_ac_now = compute_aircraft_refraction_deg(cur_geom_alt, cur_range, alt_m, alt, p_mbar, t_c)
@@ -395,7 +440,7 @@ def get_data():
                 def eval_t(t_val):
                     p_lat, p_lon = propagate_geodetic_position(ac_lat, ac_lon, speed_ms, track_val, t_val)
                     p_alt_m = alt_m + (vr_ms * t_val)
-                    et, nt, ut = ecef_to_enu(*geodetic_to_ecef(p_lat, p_lon, p_alt_m), lat, lon, alt)
+                    et, nt, ut = to_enu(*geodetic_to_ecef(p_lat, p_lon, p_alt_m))
                     p_az, p_geom_alt, p_range = enu_to_az_alt(et, nt, ut)
                     
                     if p_geom_alt <= -0.5:
@@ -418,14 +463,14 @@ def get_data():
                 v_dot_b = ve * bx + vn * by + vu * bz
                 r_dot_b = e0 * bx + n0 * by + u0 * bz
                 r_dot_v = e0 * ve + n0 * vn + u0 * vu
-                v_mag_sq = ve**2 + vn**2 + vu**2
-                denom = v_mag_sq - (v_dot_b ** 2)
+                v_mag_sq = ve * ve + vn * vn + vu * vu
+                denom = v_mag_sq - (v_dot_b * v_dot_b)
 
                 t_analytical = 0.0
                 if denom > 1e-4:
                     t_analytical = (r_dot_b * v_dot_b - r_dot_v) / denom
 
-                if t_analytical < -3.0 and cur_sep > (b_rad * 4.0):
+                if t_analytical < -8.0 and cur_sep > (b_rad * 4.0):
                     return {
                         'target': body_type, 'is_transit': False, 'is_close': False,
                         'min_sep': round(cur_sep, 3), 'current_sep': round(cur_sep, 2),
@@ -438,14 +483,16 @@ def get_data():
                     }
 
                 center_t = max(0.0, min(300.0, t_analytical if t_analytical > 0 else 0.0))
-                scan_min = max(0.0, center_t - 7.5)
-                scan_max = min(300.0, center_t + 7.5)
+                half_win = max(12.0, min(35.0, 10.0 + center_t * 0.15))
+                scan_min = max(0.0, center_t - half_win)
+                scan_max = min(300.0, center_t + half_win)
                 
                 best_t = center_t
                 min_sep, _, best_p_alt, best_p_range, best_lat, best_lon = eval_t(best_t)
 
-                for step in range(16):
-                    t_cand = scan_min + (step / 15.0) * (scan_max - scan_min)
+                steps = 20
+                for step in range(steps + 1):
+                    t_cand = scan_min + (step / steps) * (scan_max - scan_min)
                     sep_val, _, p_alt_val, p_range_val, cand_lat, cand_lon = eval_t(t_cand)
                     if sep_val < min_sep:
                         min_sep = sep_val
@@ -454,17 +501,16 @@ def get_data():
                         best_p_range = p_range_val
                         best_lat, best_lon = cand_lat, cand_lon
 
-                a = max(0.0, best_t - 1.2)
-                b = min(300.0, best_t + 1.2)
-                phi = (1.0 + math.sqrt(5.0)) / 2.0
-                resphi = 2.0 - phi
+                step_dt = max(1.5, (scan_max - scan_min) / steps)
+                a = max(0.0, best_t - step_dt)
+                b = min(300.0, best_t + step_dt)
 
                 x1 = a + resphi * (b - a)
                 x2 = b - resphi * (b - a)
                 f1, _, _, _, _, _ = eval_t(x1)
                 f2, _, _, _, _, _ = eval_t(x2)
 
-                for _ in range(12):
+                for _ in range(14):
                     if f1 < f2:
                         b = x2; x2 = x1; f2 = f1
                         x1 = a + resphi * (b - a)
@@ -493,12 +539,19 @@ def get_data():
                 is_close = (min_sep > b_rad and min_sep <= (b_rad * 3.5))
 
                 transit_dur = 0.0
-                if is_transit and best_t > 0:
+                if is_transit:
                     chord_deg = 2.0 * math.sqrt(max(0.0, (b_rad ** 2) - (min_sep ** 2)))
-                    dt_d = 0.4
-                    sep_p, _, _, _, _, _ = eval_t(max(0.0, best_t - dt_d))
-                    sep_n, _, _, _, _, _ = eval_t(best_t + dt_d)
-                    ang_speed = max(0.08, math.hypot((sep_n - sep_p) / (2 * dt_d), (speed_ms / max(100.0, best_p_range)) * (180.0 / math.pi)))
+                    t1 = max(0.0, best_t - 0.5)
+                    t2 = best_t + 0.5
+                    dt_span = max(0.1, t2 - t1)
+                    _, az1, alt1, _, _, _ = eval_t(t1)
+                    _, az2, alt2, _, _, _ = eval_t(t2)
+                    if alt1 > -0.5 and alt2 > -0.5:
+                        az2_rel = (az2 - d_az * dt_span) % 360.0
+                        alt2_rel = alt2 - d_alt * dt_span
+                        ang_speed = max(0.04, angular_separation(az1, alt1, az2_rel, alt2_rel) / dt_span)
+                    else:
+                        ang_speed = max(0.08, (speed_ms / max(100.0, best_p_range)) * (180.0 / math.pi))
                     transit_dur = round(chord_deg / ang_speed, 2)
 
                 ang_size_rad = 2.0 * math.atan2(wingspan_m, 2.0 * max(100.0, best_p_range))
@@ -574,6 +627,10 @@ def get_data():
                 'name': 'Moon', 'symbol': '🌕',
                 'azimuth': round(moon_az0, 2), 'elevation': round(moon_alt0, 2),
                 'radius_deg': round(moon_radius_deg, 3), 'visible': moon_is_visible,
+                'illumination_pct': moon_illum_pct,
+                'phase_deg': round(moon_phase_deg, 1),
+                'waxing': moon_waxing,
+                'phase_name': moon_phase_name,
                 'event_type': moon_ev_type, 'next_event_str': moon_ev_str, 'next_event_seconds': moon_ev_sec
             },
             'sun': {
@@ -610,7 +667,7 @@ def index():
     return render_template_string(HTML_TEMPLATE)
 
 # =========================================================================
-# 5. FRONTEND: CABINA TÁCTICA CON MORRO COMPACTO Y SILUETA FR24 EXACTA
+# 5. FRONTEND: CABINA TÁCTICA CON FASE LUNAR DINÁMICA Y CERO PARPADEO
 # =========================================================================
 HTML_TEMPLATE = r"""
 <!DOCTYPE html>
@@ -640,7 +697,7 @@ HTML_TEMPLATE = r"""
             -webkit-font-smoothing: antialiased;
         }
         .font-mono, .tabular-nums { font-family: 'JetBrains Mono', monospace; }
-        .map-container { flex: 1 1 auto; height: calc(100dvh - 90px); width: 100%; border-radius: 12px; }
+        .map-container { flex: 1 1 auto; height: 100%; width: 100%; border-radius: 12px; }
         .leaflet-container { background: #05080e !important; }
         .leaflet-div-icon { background: transparent !important; border: none !important; }
 
@@ -670,13 +727,17 @@ HTML_TEMPLATE = r"""
         #sun-status-card.on { border-color: rgba(251,191,36,.45); }
         
         .stepper, .seg { display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--s2); }
-        .stepper button, .seg button { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--mut); }
+        .stepper button, .seg button { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--mut); transition: .15s; }
+        .stepper button:hover { color: var(--tx); background: rgba(255,255,255,.06); }
         .seg button.on { color: var(--tx); background: rgba(56,189,248,.16); box-shadow: inset 0 0 0 1px rgba(56,189,248,.4); }
-        .icon-btn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--s2); color: var(--mut); }
+        .icon-btn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--s2); color: var(--mut); transition: .15s; }
+        .icon-btn:hover { color: var(--tx); border-color: var(--line2); }
         .icon-btn.on { color: var(--acc); border-color: rgba(56,189,248,.4); }
-        .hud-card { background: var(--s2); border: 1px solid var(--line); border-radius: 10px; }
+        .hud-card { background: var(--s2); border: 1px solid var(--line); border-radius: 10px; transition: border-color .15s, background-color .15s; }
+        .hud-card:hover { border-color: rgba(56,189,248,.35); }
         .glow-red { box-shadow: 0 0 0 1px rgba(248,113,113,.6), 0 0 18px rgba(248,113,113,.2) !important; }
         .glow-amber { box-shadow: 0 0 0 1px rgba(245,158,11,.5), 0 0 14px rgba(245,158,11,.15) !important; }
+        .plane-rotator { transition: transform 0.25s linear; will-change: transform; }
     </style>
 </head>
 <body class="p-1.5 md:p-2 flex flex-col h-[100dvh] overflow-hidden select-none">
@@ -689,26 +750,35 @@ HTML_TEMPLATE = r"""
                 <div class="chips"><span id="feed-badge" class="chip">ONLINE</span><span class="chip">DE421 JPL</span><span id="sync-badge" class="chip">SYNC …</span></div>
             </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
             <div id="moon-status-card" class="body-card on" onclick="setFilterMode('moon')">
-                <div id="header-moon-icon" class="w-5 h-5 flex items-center justify-center"></div>
-                <div class="flex flex-col text-[11px] font-mono leading-tight"><span id="moon-coords" class="text-cyan-300">Moon: Az --° | Alt --°</span><small class="text-[9px] text-slate-400">LUNAR VECTOR</small></div>
+                <div id="header-moon-icon" class="w-6 h-6 flex items-center justify-center shrink-0"></div>
+                <div class="flex flex-col text-[11px] font-mono leading-tight">
+                    <span id="moon-coords" class="text-cyan-300">Moon: Az --° | Alt --°</span>
+                    <small id="moon-phase-sub" class="text-[9px] text-slate-400">ILLUM --% · LUNAR VECTOR</small>
+                </div>
                 <span id="moon-badge" class="chip">--:--</span>
             </div>
             <div id="sun-status-card" class="body-card" onclick="setFilterMode('sun')">
-                <div id="header-sun-icon" class="w-5 h-5 flex items-center justify-center"></div>
-                <div class="flex flex-col text-[11px] font-mono leading-tight"><span id="sun-coords" class="text-amber-300">Sun: Az --° | Alt --°</span><small class="text-[9px] text-slate-400">SOLAR SIGHT LINE</small></div>
+                <div id="header-sun-icon" class="w-6 h-6 flex items-center justify-center shrink-0"></div>
+                <div class="flex flex-col text-[11px] font-mono leading-tight">
+                    <span id="sun-coords" class="text-amber-300">Sun: Az --° | Alt --°</span>
+                    <small class="text-[9px] text-slate-400">SOLAR SIGHT LINE</small>
+                </div>
                 <span id="sun-badge" class="chip">--:--</span>
             </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
             <div class="stepper"><span class="text-[10px] font-mono text-slate-400 px-1 font-bold">LEAD</span><button onclick="adjustLead(-0.5)">−</button><span id="lead-display" class="font-mono text-xs text-amber-400 font-bold px-1">+6.0s</span><button onclick="adjustLead(0.5)">+</button></div>
             <div class="seg">
                 <button id="btn-flt-moon" class="on" onclick="setFilterMode('moon')">Moon</button>
                 <button id="btn-flt-sun" onclick="setFilterMode('sun')">Sun</button>
                 <button id="btn-flt-all" onclick="setFilterMode('all')">Dual</button>
             </div>
-            <div class="hidden md:flex flex-col items-end text-[11px] font-mono text-slate-400 leading-tight"><span id="obs-coords">41.6079, 2.2876</span><span id="obs-alt-badge">145 m ASL</span></div>
+            <button onclick="centerOnObserver()" title="Centrar en observador" class="hidden md:flex flex-col items-end text-[11px] font-mono text-slate-400 hover:text-cyan-300 leading-tight transition-colors">
+                <span id="obs-coords">41.6079, 2.2876</span>
+                <span id="obs-alt-badge">145 m ASL</span>
+            </button>
             <button id="voice-btn" class="icon-btn on" onclick="toggleVoice()" title="Voz"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
             <button id="audio-btn" class="icon-btn on" onclick="toggleAudio()" title="Sonido"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg></button>
             <button class="icon-btn" onclick="toggleSettingsModal()" title="Ajustes"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -718,7 +788,7 @@ HTML_TEMPLATE = r"""
 
     <!-- CUERPO PRINCIPAL -->
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-1.5 flex-grow overflow-hidden relative">
-        <div id="radar-viewport" class="lg:col-span-3 rounded-xl overflow-hidden border border-slate-800 relative flex flex-col">
+        <div id="radar-viewport" class="lg:col-span-3 min-h-[45vh] lg:min-h-0 rounded-xl overflow-hidden border border-slate-800 relative flex flex-col">
             <div id="map" class="map-container"></div>
             
             <div class="hidden sm:flex absolute top-2.5 right-2.5 z-[1000] bg-slate-950/90 backdrop-blur p-2 rounded-xl text-[10px] font-mono border border-slate-800 flex-col gap-1 shadow-2xl">
@@ -737,16 +807,21 @@ HTML_TEMPLATE = r"""
             </div>
         </div>
 
-        <div class="bg-slate-900/60 rounded-xl p-2.5 overflow-y-auto flex flex-col gap-2 border border-slate-800 shadow-2xl max-h-[42vh] lg:max-h-full">
-            <div class="flex justify-between items-center border-b border-slate-800 pb-1.5">
+        <div class="bg-slate-900/60 rounded-xl p-2.5 overflow-hidden flex flex-col gap-2 border border-slate-800 shadow-2xl max-h-[42vh] lg:max-h-full">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-1.5 shrink-0">
                 <h2 class="text-[11px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                     <span>Sector Telemetry</span>
                     <span id="plane-count" class="bg-cyan-950 text-cyan-300 px-1.5 py-0.2 rounded-full text-[10px] border border-cyan-800 font-mono tabular-nums">0</span>
                 </h2>
                 <span id="filter-indicator" class="text-[9px] text-cyan-400 font-mono font-bold tracking-wider">TARGET · MOON</span>
             </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <input id="flight-search" type="text" placeholder="Filtrar vuelo / ICAO..." oninput="onTelemetryFilterChange()" class="flex-1 min-w-0 bg-slate-950/90 border border-slate-800 focus:border-cyan-600 outline-none rounded-lg px-2 py-1 text-[11px] font-mono text-slate-200 placeholder-slate-500">
+                <button id="alerts-only-btn" onclick="toggleAlertsOnly()" class="px-2 py-1 rounded-lg border border-slate-800 bg-slate-950/90 text-[10px] font-mono font-bold text-slate-400 hover:text-slate-200 transition-colors shrink-0">ALERTS</button>
+            </div>
             
-            <div id="alerts-container" class="flex flex-col gap-2 overflow-y-auto">
+            <div id="alerts-container" class="flex flex-col gap-2 overflow-y-auto pr-0.5 flex-1">
                 <div class="text-xs text-slate-500 text-center py-8 font-mono">Scanning airspace for transit intercept...</div>
             </div>
         </div>
@@ -806,15 +881,19 @@ HTML_TEMPLATE = r"""
         let userLeadSec = parseFloat(localStorage.getItem('user_lead_sec') || 6.0);
 
         let activeFilter = 'moon';
+        let alertsOnlyMode = false;
+        let searchQuery = '';
+        let selectedCallsign = null;
         let serverClockDelta = 0.0;
         let audioEnabled = true, voiceEnabled = true;
         let audioContext = null, lastBeepedFlight = '';
         
         let detectedTransits = new Set(), spokenCountdowns = new Set();
         let tcaSmoothedEpochs = {};
+        let lastMoonPhaseSig = '';
 
         let sunDataGlobal = { azimuth: 0, elevation: 0, visible: false, radius_deg: 0.26 };
-        let moonDataGlobal = { azimuth: 0, elevation: 0, visible: false, radius_deg: 0.26 };
+        let moonDataGlobal = { azimuth: 0, elevation: 0, visible: false, radius_deg: 0.26, illumination_pct: 50.0, waxing: true, phase_name: '' };
 
         let map, obsMarker;
         let rangeCircles = [];
@@ -825,6 +904,7 @@ HTML_TEMPLATE = r"""
         
         const planesState = {};
         let activeAircraftData = [];
+        let cardRenderEntries = [];
 
         function initAndUnlockAudio() {
             if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -874,6 +954,10 @@ HTML_TEMPLATE = r"""
             const pos = e.target.getLatLng();
             saveAndSetObserverPos(pos.lat, pos.lng);
         });
+
+        function centerOnObserver() {
+            map.setView([observerLat, observerLon], Math.max(10, map.getZoom()));
+        }
 
         function adjustLead(delta) {
             userLeadSec = Math.max(0.0, Math.min(15.0, Math.round((userLeadSec + delta) * 10) / 10));
@@ -937,7 +1021,24 @@ HTML_TEMPLATE = r"""
             ind.className = 'font-bold ' + (mode === 'sun' ? 'text-amber-400' : 'text-cyan-400');
             document.getElementById('footer-astro-info').innerText = { moon: 'Optical sight line · Moon', sun: 'Optical sight line · Sun', all: 'Dual optical sight lines' }[mode];
             renderAstroVectors();
-            updateHUDCountdowns();
+            renderAircraftCards();
+            tickCountdowns();
+        }
+
+        function toggleAlertsOnly() {
+            alertsOnlyMode = !alertsOnlyMode;
+            const btn = document.getElementById('alerts-only-btn');
+            btn.classList.toggle('border-amber-500/60', alertsOnlyMode);
+            btn.classList.toggle('text-amber-300', alertsOnlyMode);
+            btn.classList.toggle('bg-amber-950/40', alertsOnlyMode);
+            renderAircraftCards();
+            tickCountdowns();
+        }
+
+        function onTelemetryFilterChange() {
+            searchQuery = (document.getElementById('flight-search').value || '').trim().toUpperCase();
+            renderAircraftCards();
+            tickCountdowns();
         }
 
         function toggleVoice() {
@@ -1061,19 +1162,24 @@ HTML_TEMPLATE = r"""
         function getAltitudeColor(altFt) {
             if (altFt < 3000) return '#ef4444';
             if (altFt < 10000) return '#f97316';
-            if (altFt < 18000) return '#ffd000';  // Amarillo clásico Flightradar24
+            if (altFt < 18000) return '#ffd000';
             if (altFt < 28000) return '#22c55e';
             if (altFt < 36000) return '#06b6d4';
             return '#a855f7';
         }
 
-        // =====================================================================
-        // SILUETA FR24 EXACTA: MORRO COMPACTO Y PROPORCIÓN PERFECTA
-        // =====================================================================
-        function planeIconHtml(plane) {
-            const color = getAltitudeColor(plane.alt_ft);
+        function getPlaneStateFlags(plane) {
             const anyT = (plane.moon.is_transit && moonDataGlobal.visible) || (plane.sun.is_transit && sunDataGlobal.visible);
             const anyC = (plane.moon.is_close && moonDataGlobal.visible) || (plane.sun.is_close && sunDataGlobal.visible);
+            const color = getAltitudeColor(plane.alt_ft);
+            return { anyT, anyC, color, sig: `${plane.callsign}|${color}|${anyT ? 2 : (anyC ? 1 : 0)}` };
+        }
+
+        // =====================================================================
+        // SILUETA FR24 EXACTA: MORRO COMPACTO Y ROTACIÓN FLUIDA SIN PARPADEO
+        // =====================================================================
+        function planeIconHtml(plane) {
+            const { anyT, anyC, color } = getPlaneStateFlags(plane);
             
             let filterStyle = 'filter: drop-shadow(0 1.5px 3px rgba(0,0,0,0.85));';
             let labelBorder = 'border-slate-700/60';
@@ -1094,8 +1200,7 @@ HTML_TEMPLATE = r"""
 
             return `
                 <div style="position:relative; width:36px; height:36px; display:flex; align-items:center; justify-content:center;">
-                    <!-- Avión FR24: Morro compacto y posición de ala realista -->
-                    <div style="width:36px; height:36px; display:flex; align-items:center; justify-content:center; transform: rotate(${plane.track}deg); transform-origin: 50% 50%; ${filterStyle}; transition: transform 0.2s linear;">
+                    <div class="plane-rotator" style="width:36px; height:36px; display:flex; align-items:center; justify-content:center; transform: rotate(${plane.track}deg); transform-origin: 50% 50%; ${filterStyle}">
                         <svg viewBox="0 0 100 100" width="30" height="30">
                             <path fill="${color}" stroke="#030712" stroke-width="1.2" stroke-linejoin="round" d="
                                 M 50.0, 12.0
@@ -1134,8 +1239,6 @@ HTML_TEMPLATE = r"""
                             "/>
                         </svg>
                     </div>
-
-                    <!-- Pastilla Callsign horizontal idéntica a Flightradar24 -->
                     <div class="absolute left-[32px] px-1.5 py-0.5 rounded border ${labelBorder} ${labelBg} ${labelText} text-[10px] font-bold font-mono tracking-wider pointer-events-none select-none whitespace-nowrap shadow-md backdrop-blur-sm">
                         ${plane.callsign}
                     </div>
@@ -1143,15 +1246,36 @@ HTML_TEMPLATE = r"""
             `;
         }
 
-        function getRealisticMoonSvgHtml(size = 38) {
+        function buildMoonLitPath(illumPct, waxing, cx = 50, cy = 50, r = 46) {
+            const f = Math.max(0.0, Math.min(1.0, illumPct / 100.0));
+            if (f <= 0.01) return '';
+            if (f >= 0.99) return `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx} ${cy + r} A ${r} ${r} 0 1 1 ${cx} ${cy - r} Z`;
+
+            const rx = Math.max(0.5, Math.abs(2.0 * f - 1.0) * r);
+            if (waxing) {
+                const sweepTerminator = f >= 0.5 ? 1 : 0;
+                return `M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${sweepTerminator} ${cx} ${cy - r} Z`;
+            } else {
+                const sweepTerminator = f >= 0.5 ? 0 : 1;
+                return `M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${sweepTerminator} ${cx} ${cy - r} Z`;
+            }
+        }
+
+        function getRealisticMoonSvgHtml(size = 38, illumPct = 100.0, waxing = true) {
+            const litPath = buildMoonLitPath(illumPct, waxing, 50, 50, 45);
+            const uid = `mclip_${size}_${Math.round(illumPct * 10)}_${waxing ? 1 : 0}`;
             return `
-                <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 8px rgba(56,189,248,0.7));">
+                <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 8px rgba(56,189,248,0.65));">
                     <svg viewBox="0 0 100 100" width="${size}" height="${size}">
-                        <circle cx="50" cy="50" r="46" fill="#cbd5e1" stroke="#38bdf8" stroke-width="1.5"/>
-                        <circle cx="38" cy="35" r="10" fill="#64748b" opacity="0.6"/>
-                        <circle cx="62" cy="38" r="8" fill="#64748b" opacity="0.6"/>
-                        <ellipse cx="60" cy="62" rx="9" ry="8" fill="#64748b" opacity="0.6"/>
-                        <circle cx="36" cy="64" r="6" fill="#64748b" opacity="0.6"/>
+                        <defs><clipPath id="${uid}"><circle cx="50" cy="50" r="45"/></clipPath></defs>
+                        <circle cx="50" cy="50" r="45" fill="#172033" stroke="#38bdf8" stroke-width="2"/>
+                        <g clip-path="url(#${uid})">
+                            ${litPath ? `<path d="${litPath}" fill="#dbe6f4"/>` : ''}
+                            <circle cx="38" cy="35" r="10" fill="#64748b" opacity="0.32"/>
+                            <circle cx="62" cy="38" r="8" fill="#64748b" opacity="0.32"/>
+                            <ellipse cx="60" cy="62" rx="9" ry="8" fill="#64748b" opacity="0.32"/>
+                            <circle cx="36" cy="64" r="6" fill="#64748b" opacity="0.32"/>
+                        </g>
                     </svg>
                 </div>
             `;
@@ -1172,6 +1296,9 @@ HTML_TEMPLATE = r"""
             const distKm = 55;
             const showMoon = (activeFilter === 'all' || activeFilter === 'moon') && moonDataGlobal.visible;
             const showSun = (activeFilter === 'all' || activeFilter === 'sun') && sunDataGlobal.visible;
+            const illum = moonDataGlobal.illumination_pct ?? 100.0;
+            const waxing = moonDataGlobal.waxing ?? true;
+            const phaseSig = `${illum}_${waxing}`;
 
             if (showMoon) {
                 const radAzM = (moonDataGlobal.azimuth * Math.PI) / 180;
@@ -1182,11 +1309,26 @@ HTML_TEMPLATE = r"""
                 if (moonLine) moonLine.setLatLngs([[observerLat, observerLon], endM]);
                 else moonLine = L.polyline([[observerLat, observerLon], endM], { color: '#38bdf8', weight: 2.2, dashArray: '5, 8', opacity: 0.95 }).addTo(map);
                 
-                if (moonIconMarker) moonIconMarker.setLatLng(endM);
-                else moonIconMarker = L.marker(endM, { icon: L.divIcon({ html: getRealisticMoonSvgHtml(36), iconSize: [36, 36], iconAnchor: [18, 18] }) }).addTo(map);
+                const moonTip = `Luna · Az ${moonDataGlobal.azimuth}° · Alt +${moonDataGlobal.elevation}° · ${illum}% Ilum.`;
+                if (moonIconMarker) {
+                    moonIconMarker.setLatLng(endM);
+                    if (lastMoonPhaseSig !== phaseSig) {
+                        moonIconMarker.setIcon(L.divIcon({ html: getRealisticMoonSvgHtml(36, illum, waxing), iconSize: [36, 36], iconAnchor: [18, 18] }));
+                    }
+                    moonIconMarker.setTooltipContent(moonTip);
+                } else {
+                    moonIconMarker = L.marker(endM, { icon: L.divIcon({ html: getRealisticMoonSvgHtml(36, illum, waxing), iconSize: [36, 36], iconAnchor: [18, 18] }) })
+                        .bindTooltip(moonTip, { direction: 'top', offset: [0, -16] })
+                        .addTo(map);
+                }
             } else {
                 if (moonLine) { map.removeLayer(moonLine); moonLine = null; }
                 if (moonIconMarker) { map.removeLayer(moonIconMarker); moonIconMarker = null; }
+            }
+
+            if (lastMoonPhaseSig !== phaseSig) {
+                lastMoonPhaseSig = phaseSig;
+                document.getElementById('header-moon-icon').innerHTML = getRealisticMoonSvgHtml(24, illum, waxing);
             }
 
             if (showSun) {
@@ -1198,8 +1340,15 @@ HTML_TEMPLATE = r"""
                 if (sunLine) sunLine.setLatLngs([[observerLat, observerLon], endS]);
                 else sunLine = L.polyline([[observerLat, observerLon], endS], { color: '#f59e0b', weight: 2.2, dashArray: '5, 8', opacity: 0.95 }).addTo(map);
 
-                if (sunIconMarker) sunIconMarker.setLatLng(endS);
-                else sunIconMarker = L.marker(endS, { icon: L.divIcon({ html: getRealisticSunSvgHtml(36), iconSize: [36, 36], iconAnchor: [18, 18] }) }).addTo(map);
+                const sunTip = `Sol · Az ${sunDataGlobal.azimuth}° · Alt +${sunDataGlobal.elevation}°`;
+                if (sunIconMarker) {
+                    sunIconMarker.setLatLng(endS);
+                    sunIconMarker.setTooltipContent(sunTip);
+                } else {
+                    sunIconMarker = L.marker(endS, { icon: L.divIcon({ html: getRealisticSunSvgHtml(36), iconSize: [36, 36], iconAnchor: [18, 18] }) })
+                        .bindTooltip(sunTip, { direction: 'top', offset: [0, -16] })
+                        .addTo(map);
+                }
             } else {
                 if (sunLine) { map.removeLayer(sunLine); sunLine = null; }
                 if (sunIconMarker) { map.removeLayer(sunIconMarker); sunIconMarker = null; }
@@ -1236,7 +1385,7 @@ HTML_TEMPLATE = r"""
         }
 
         // =====================================================================
-        // DIAGRAMA DE CORTE DE CUERDA (TRÁNSITO LUNAR Y SOLAR)
+        // DIAGRAMA DE CORTE DE CUERDA CON FASE LUNAR REAL
         // =====================================================================
         function renderTransitDiscDiagram(target) {
             const isSun = target.target === 'sun';
@@ -1245,11 +1394,24 @@ HTML_TEMPLATE = r"""
             const normOffset = Math.max(-1.7, Math.min(1.7, target.vertical_offset_deg / Math.max(0.01, bodyRad)));
             const chordY = 24 - (normOffset * 11);
 
+            let discFillHtml = '';
+            if (isSun) {
+                discFillHtml = `<circle cx="24" cy="24" r="18" fill="#451a03" stroke="${bodyColor}" stroke-width="1.4"/>`;
+            } else {
+                const illum = moonDataGlobal.illumination_pct ?? 100.0;
+                const waxing = moonDataGlobal.waxing ?? true;
+                const litPath = buildMoonLitPath(illum, waxing, 24, 24, 18);
+                discFillHtml = `
+                    <circle cx="24" cy="24" r="18" fill="#0b1528" stroke="${bodyColor}" stroke-width="1.4"/>
+                    ${litPath ? `<path d="${litPath}" fill="#1e3a5f" opacity="0.95"/>` : ''}
+                `;
+            }
+
             return `
                 <div class="flex items-center gap-2.5 bg-slate-950/90 p-2 rounded-lg border border-slate-800/90 mt-1 shadow-inner font-mono">
                     <svg width="48" height="48" viewBox="0 0 48 48" class="shrink-0 select-none">
                         <circle cx="24" cy="24" r="22" fill="none" stroke="#1e293b" stroke-width="1"/>
-                        <circle cx="24" cy="24" r="18" fill="${isSun ? '#451a03' : '#082f49'}" stroke="${bodyColor}" stroke-width="1.4"/>
+                        ${discFillHtml}
                         <line x1="4" y1="24" x2="44" y2="24" stroke="#475569" stroke-width="0.75" stroke-dasharray="2,2"/>
                         <line x1="24" y1="4" x2="24" y2="44" stroke="#475569" stroke-width="0.75" stroke-dasharray="2,2"/>
                         <line x1="2" y1="${chordY.toFixed(1)}" x2="46" y2="${chordY.toFixed(1)}" stroke="${target.is_transit ? '#ef4444' : '#f59e0b'}" stroke-width="2.2" stroke-linecap="round"/>
@@ -1271,9 +1433,14 @@ HTML_TEMPLATE = r"""
             if (fetchBusy) return;
             fetchBusy = true;
             const feedBadge = document.getElementById('feed-badge');
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
             try {
                 const totalAlt = Math.round(terrainElevationM + buildingOffsetM);
-                const res = await fetch(`/api/data?lat=${observerLat}&lon=${observerLon}&alt=${totalAlt}&lead=${userLeadSec}`, { cache: 'no-store' });
+                const res = await fetch(`/api/data?lat=${observerLat}&lon=${observerLon}&alt=${totalAlt}&lead=${userLeadSec}`, {
+                    cache: 'no-store',
+                    signal: controller.signal
+                });
                 const data = await res.json();
                 if (data.error) {
                     feedBadge.dataset.state = 'bad';
@@ -1285,8 +1452,9 @@ HTML_TEMPLATE = r"""
                 applyData(data);
             } catch (err) {
                 feedBadge.dataset.state = 'bad';
-                feedBadge.innerText = 'OFFLINE';
+                feedBadge.innerText = err.name === 'AbortError' ? 'TIMEOUT' : 'OFFLINE';
             } finally {
+                clearTimeout(timeoutId);
                 fetchBusy = false;
             }
         }
@@ -1295,9 +1463,18 @@ HTML_TEMPLATE = r"""
             moonDataGlobal = data.moon;
             sunDataGlobal = data.sun;
 
-            document.getElementById('moon-coords').innerText = moonDataGlobal.visible ? `Moon: Az ${moonDataGlobal.azimuth}° | Alt +${moonDataGlobal.elevation}°` : `Moon Hidden (${moonDataGlobal.elevation}°)`;
+            const illumPct = moonDataGlobal.illumination_pct !== undefined ? `${moonDataGlobal.illumination_pct}%` : '--%';
+            const phaseLabel = moonDataGlobal.phase_name ? `${moonDataGlobal.phase_name.toUpperCase()}` : 'LUNAR VECTOR';
+
+            document.getElementById('moon-coords').innerText = moonDataGlobal.visible
+                ? `Moon: Az ${moonDataGlobal.azimuth}° | Alt +${moonDataGlobal.elevation}°`
+                : `Moon Hidden (${moonDataGlobal.elevation}°)`;
+            document.getElementById('moon-phase-sub').innerText = `${illumPct} ILUM · ${phaseLabel}`;
             document.getElementById('moon-badge').innerText = `${moonDataGlobal.event_type}: ${moonDataGlobal.next_event_str}`;
-            document.getElementById('sun-coords').innerText = sunDataGlobal.visible ? `Sun: Az ${sunDataGlobal.azimuth}° | Alt +${sunDataGlobal.elevation}°` : `Sun Hidden (${sunDataGlobal.elevation}°)`;
+
+            document.getElementById('sun-coords').innerText = sunDataGlobal.visible
+                ? `Sun: Az ${sunDataGlobal.azimuth}° | Alt +${sunDataGlobal.elevation}°`
+                : `Sun Hidden (${sunDataGlobal.elevation}°)`;
             document.getElementById('sun-badge').innerText = `${sunDataGlobal.event_type}: ${sunDataGlobal.next_event_str}`;
             renderAstroVectors();
 
@@ -1310,17 +1487,47 @@ HTML_TEMPLATE = r"""
             activeAircraftData.forEach(plane => {
                 const k = plane._k = plane.callsign;
                 seenKeys.add(k);
+
+                ['moon', 'sun'].forEach(bodyKey => {
+                    const tgt = plane[bodyKey];
+                    const smoothKey = `${k}_${bodyKey}`;
+                    if (tgt && tgt.tca_seconds > 0) {
+                        const prev = tcaSmoothedEpochs[smoothKey];
+                        if (prev !== undefined && Math.abs(tgt.tca_epoch - prev) < 6.0) {
+                            tcaSmoothedEpochs[smoothKey] = prev + 0.45 * (tgt.tca_epoch - prev);
+                        } else {
+                            tcaSmoothedEpochs[smoothKey] = tgt.tca_epoch;
+                        }
+                    } else if (tgt) {
+                        tcaSmoothedEpochs[smoothKey] = tgt.tca_epoch;
+                    }
+                });
+
                 const trackRad = (plane.track * Math.PI) / 180.0;
                 const [pl, po] = projectLL(plane.lat, plane.lon, plane.speed_ms, trackRad, Math.max(-1, Math.min(8, nowSec - tRef)));
+                const { sig } = getPlaneStateFlags(plane);
                 let st = planesState[k];
 
                 if (!st) {
                     const marker = L.marker([pl, po], { icon: L.divIcon({ className: '', html: planeIconHtml(plane), iconSize: [36, 36], iconAnchor: [18, 18] }) }).addTo(map);
                     marker.bindPopup(popupHtml(plane));
-                    st = planesState[k] = { marker, curLat: pl, curLon: po };
+                    st = planesState[k] = { marker, curLat: pl, curLon: po, iconSig: sig, planeRef: plane };
+                    marker.on('popupopen', () => {
+                        if (st.planeRef) marker.setPopupContent(popupHtml(st.planeRef));
+                    });
                 } else {
-                    st.marker.setIcon(L.divIcon({ className: '', html: planeIconHtml(plane), iconSize: [36, 36], iconAnchor: [18, 18] }));
-                    st.marker.setPopupContent(popupHtml(plane));
+                    st.planeRef = plane;
+                    if (st.iconSig !== sig) {
+                        st.marker.setIcon(L.divIcon({ className: '', html: planeIconHtml(plane), iconSize: [36, 36], iconAnchor: [18, 18] }));
+                        st.iconSig = sig;
+                    } else {
+                        const el = st.marker.getElement();
+                        const rot = el ? el.querySelector('.plane-rotator') : null;
+                        if (rot) rot.style.transform = `rotate(${plane.track}deg)`;
+                    }
+                    if (st.marker.isPopupOpen()) {
+                        st.marker.setPopupContent(popupHtml(plane));
+                    }
                 }
                 st.baseLat = plane.lat; st.baseLon = plane.lon; st.tRef = tRef;
                 st.speedMs = plane.speed_ms; st.trackRad = trackRad;
@@ -1331,15 +1538,16 @@ HTML_TEMPLATE = r"""
                 if (!seenKeys.has(k) && nowSec - planesState[k].lastSeen > 15.0) {
                     map.removeLayer(planesState[k].marker);
                     delete planesState[k];
-                    delete tcaSmoothedEpochs[k];
+                    delete tcaSmoothedEpochs[`${k}_moon`];
+                    delete tcaSmoothedEpochs[`${k}_sun`];
                 }
             }
-            updateHUDCountdowns();
+
+            renderAircraftCards();
+            tickCountdowns();
         }
 
-        let lastAnim = performance.now();
-        function animateFrame(nowMs) {
-            lastAnim = nowMs;
+        function animateFrame() {
             const now = syncedNow();
             for (const k in planesState) {
                 const p = planesState[k];
@@ -1351,38 +1559,68 @@ HTML_TEMPLATE = r"""
             requestAnimationFrame(animateFrame);
         }
 
-        function updateHUDCountdowns() {
-            const container = document.getElementById('alerts-container');
-            if (!activeAircraftData || activeAircraftData.length === 0) {
-                container.innerHTML = `<div class="text-xs text-slate-500 text-center py-8 font-mono">Scanning airspace for transit intercept...</div>`;
-                clearTcaTrajectory();
-                return;
-            }
-
-            const now = syncedNow();
-            let displayList = activeAircraftData.map(p => {
+        function getFilteredSortedDisplayList() {
+            let list = activeAircraftData.map(p => {
                 let targetData = p.moon;
                 if (activeFilter === 'sun') targetData = p.sun;
                 if (activeFilter === 'all') targetData = p.primary;
                 return { plane: p, target: targetData };
             });
 
-            displayList.sort((a, b) => a.target.min_sep - b.target.min_sep);
+            if (alertsOnlyMode) {
+                list = list.filter(({ target }) => {
+                    const vis = (target.target === 'sun' ? sunDataGlobal.visible : moonDataGlobal.visible);
+                    return vis && (target.is_transit || target.is_close);
+                });
+            }
 
+            if (searchQuery) {
+                list = list.filter(({ plane }) =>
+                    plane.callsign.toUpperCase().includes(searchQuery) ||
+                    plane.model.toUpperCase().includes(searchQuery)
+                );
+            }
+
+            list.sort((a, b) => a.target.min_sep - b.target.min_sep);
+            return list;
+        }
+
+        function renderAircraftCards() {
+            const container = document.getElementById('alerts-container');
+            cardRenderEntries = [];
+
+            if (!activeAircraftData || activeAircraftData.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 text-center py-8 font-mono">Scanning airspace for transit intercept...</div>`;
+                clearTcaTrajectory();
+                return;
+            }
+
+            const displayList = getFilteredSortedDisplayList();
+            if (displayList.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 text-center py-8 font-mono">Sin aeronaves para el filtro actual.</div>`;
+                clearTcaTrajectory();
+                return;
+            }
+
+            const prevScroll = container.scrollTop;
             let html = '';
-            let priorityTransitFound = false;
+            let priorityPlaneTarget = null;
 
             displayList.forEach(({ plane, target }) => {
                 const isTargetVisible = (target.target === 'sun' ? sunDataGlobal.visible : moonDataGlobal.visible);
-                const smoothedEpoch = tcaSmoothedEpochs[plane._k] || target.tca_epoch;
-                const remaining = Math.max(0.0, smoothedEpoch - now);
-
+                const smoothKey = `${plane._k}_${target.target}`;
+                const smoothedEpoch = tcaSmoothedEpochs[smoothKey] || target.tca_epoch;
                 const isTransit = target.is_transit && isTargetVisible;
                 const isClose = target.is_close && isTargetVisible;
+                const isSelected = selectedCallsign === plane._k;
 
-                const mins = Math.floor(remaining / 60);
-                const secs = (remaining % 60).toFixed(1).padStart(4, '0');
-                const timerStr = remaining > 0 ? `T-${mins.toString().padStart(2, '0')}:${secs}` : `TRANSITING!`;
+                if (!priorityPlaneTarget && isTransit && target.tca_seconds > 0) {
+                    priorityPlaneTarget = { plane, target };
+                } else if (!priorityPlaneTarget && isClose && target.tca_seconds > 0 && target.tca_seconds < 180) {
+                    priorityPlaneTarget = { plane, target };
+                }
+
+                cardRenderEntries.push({ plane, target, smoothedEpoch, isTransit, isClose, isTargetVisible, elemId: `tca-timer-${plane._k}` });
 
                 let cardBorder = 'border-slate-800/80 bg-slate-950/60';
                 let tagHtml = `<span class="bg-slate-900 text-slate-400 border border-slate-800 px-1.5 py-0.5 rounded text-[8px] font-bold font-mono">EN ROUTE</span>`;
@@ -1390,12 +1628,72 @@ HTML_TEMPLATE = r"""
                 if (isTransit) {
                     cardBorder = 'border-red-500/90 bg-red-950/60 glow-red';
                     tagHtml = `<span class="bg-red-600 text-white px-2 py-0.5 rounded text-[8px] font-black font-mono animate-pulse">TRANSIT LOCK</span>`;
-                    
-                    if (!priorityTransitFound && remaining > 0) {
-                        priorityTransitFound = true;
-                        renderTcaTrajectory(plane, target);
-                    }
+                } else if (isClose) {
+                    cardBorder = 'border-amber-500/80 bg-amber-950/50 glow-amber';
+                    tagHtml = `<span class="bg-amber-600 text-white px-2 py-0.5 rounded text-[8px] font-bold font-mono">CLOSE PASS</span>`;
+                }
 
+                const selectedRing = isSelected ? 'ring-1 ring-cyan-400' : '';
+
+                html += `
+                    <div onclick="focusPlane('${plane._k}')" class="p-2.5 rounded-xl border ${cardBorder} ${selectedRing} text-xs flex flex-col gap-1.5 cursor-pointer hud-card">
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-1.5 font-mono">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-black text-sm ${isTransit ? 'text-red-400' : 'text-slate-100'}">${plane.callsign}</span>
+                                <span class="px-1.5 py-0.2 bg-slate-900 text-cyan-300 border border-slate-700 rounded text-[9px] font-bold">${plane.model}</span>
+                            </div>
+                            ${tagHtml}
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 items-center font-mono my-0.5">
+                            <div class="col-span-1 px-2 py-1 rounded bg-slate-950 border ${isTransit ? 'border-red-500 text-red-400' : (isClose ? 'border-amber-500 text-amber-400' : 'border-slate-800 text-cyan-400')} flex flex-col items-center justify-center">
+                                <span class="text-[8px] text-slate-500 font-bold uppercase">EST. TCA</span>
+                                <span id="tca-timer-${plane._k}" class="text-xs font-black tabular-nums">--:--.-</span>
+                            </div>
+                            <div class="col-span-2 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+                                <div><span class="text-slate-500 text-[8px] uppercase block">ALT</span><b class="tabular-nums">${plane.alt_ft.toLocaleString()} ft</b></div>
+                                <div><span class="text-slate-500 text-[8px] uppercase block">V/S</span><b class="tabular-nums">${plane.vr_fpm > 0 ? '+' : ''}${plane.vr_fpm}</b></div>
+                                <div><span class="text-slate-500 text-[8px] uppercase block">SPEED</span><b class="tabular-nums">${plane.speed_kt} kt</b></div>
+                                <div><span class="text-slate-500 text-[8px] uppercase block">DIST</span><b class="tabular-nums">${plane.distance_km} km</b></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-1 gap-2">
+                            <span>HDG: <b class="text-slate-200 tabular-nums">${plane.track}°</b></span>
+                            <span>SEP: <b class="text-indigo-300 tabular-nums">${target.min_sep}°</b></span>
+                            <span class="truncate">OFF: <b class="text-slate-200 tabular-nums">${target.position_descriptor}</b></span>
+                        </div>
+                        ${(isTransit || isClose) ? renderTransitDiscDiagram(target) : ''}
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            container.scrollTop = prevScroll;
+
+            if (priorityPlaneTarget) {
+                renderTcaTrajectory(priorityPlaneTarget.plane, priorityPlaneTarget.target);
+            } else {
+                clearTcaTrajectory();
+            }
+        }
+
+        function tickCountdowns() {
+            if (!cardRenderEntries || cardRenderEntries.length === 0) return;
+            const now = syncedNow();
+
+            cardRenderEntries.forEach(entry => {
+                const { plane, target, smoothedEpoch, isTransit, elemId } = entry;
+                const remaining = Math.max(0.0, smoothedEpoch - now);
+
+                const mins = Math.floor(remaining / 60);
+                const secs = (remaining % 60).toFixed(1).padStart(4, '0');
+                const timerStr = remaining > 0 ? `T-${mins.toString().padStart(2, '0')}:${secs}` : `TRANSITING!`;
+
+                const timerEl = document.getElementById(elemId);
+                if (timerEl && timerEl.innerText !== timerStr) {
+                    timerEl.innerText = timerStr;
+                }
+
+                if (isTransit) {
                     const flightKey = `${plane.callsign}-${target.target}`;
                     if (!detectedTransits.has(flightKey)) {
                         detectedTransits.add(flightKey);
@@ -1416,48 +1714,8 @@ HTML_TEMPLATE = r"""
                         playTransitChord();
                         lastBeepedFlight = flightKey;
                     }
-                } else if (isClose) {
-                    cardBorder = 'border-amber-500/80 bg-amber-950/50 glow-amber';
-                    tagHtml = `<span class="bg-amber-600 text-white px-2 py-0.5 rounded text-[8px] font-bold font-mono">CLOSE PASS</span>`;
-                    if (!priorityTransitFound && remaining > 0 && remaining < 180) {
-                        priorityTransitFound = true;
-                        renderTcaTrajectory(plane, target);
-                    }
                 }
-
-                html += `
-                    <div onclick="focusPlane('${plane._k}')" class="p-2.5 rounded-xl border ${cardBorder} text-xs flex flex-col gap-1.5 cursor-pointer hud-card">
-                        <div class="flex justify-between items-center border-b border-slate-800 pb-1.5 font-mono">
-                            <div class="flex items-center gap-1.5">
-                                <span class="font-black text-sm ${isTransit ? 'text-red-400' : 'text-slate-100'}">${plane.callsign}</span>
-                                <span class="px-1.5 py-0.2 bg-slate-900 text-cyan-300 border border-slate-700 rounded text-[9px] font-bold">${plane.model}</span>
-                            </div>
-                            ${tagHtml}
-                        </div>
-                        <div class="grid grid-cols-3 gap-1.5 items-center font-mono my-0.5">
-                            <div class="col-span-1 px-2 py-1 rounded bg-slate-950 border ${isTransit ? 'border-red-500 text-red-400' : (isClose ? 'border-amber-500 text-amber-400' : 'border-slate-800 text-cyan-400')} flex flex-col items-center justify-center">
-                                <span class="text-[8px] text-slate-500 font-bold uppercase">EST. TCA</span>
-                                <span class="text-xs font-black tabular-nums">${timerStr}</span>
-                            </div>
-                            <div class="col-span-2 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
-                                <div><span class="text-slate-500 text-[8px] uppercase block">ALT</span><b class="tabular-nums">${plane.alt_ft.toLocaleString()} ft</b></div>
-                                <div><span class="text-slate-500 text-[8px] uppercase block">V/S</span><b class="tabular-nums">${plane.vr_fpm > 0 ? '+' : ''}${plane.vr_fpm}</b></div>
-                                <div><span class="text-slate-500 text-[8px] uppercase block">SPEED</span><b class="tabular-nums">${plane.speed_kt} kt</b></div>
-                                <div><span class="text-slate-500 text-[8px] uppercase block">DIST</span><b class="tabular-nums">${plane.distance_km} km</b></div>
-                            </div>
-                        </div>
-                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-1">
-                            <span>HDG: <b class="text-slate-200 tabular-nums">${plane.track}°</b></span>
-                            <span>SEP: <b class="text-indigo-300 tabular-nums">${target.min_sep}°</b></span>
-                            <span>OFF: <b class="text-slate-200 tabular-nums">${target.position_descriptor}</b></span>
-                        </div>
-                        ${(isTransit || isClose) ? renderTransitDiscDiagram(target) : ''}
-                    </div>
-                `;
             });
-
-            if (!priorityTransitFound) clearTcaTrajectory();
-            container.innerHTML = html;
         }
 
         function renderTcaTrajectory(plane, target) {
@@ -1478,16 +1736,26 @@ HTML_TEMPLATE = r"""
         }
 
         function focusPlane(callsign) {
+            selectedCallsign = callsign;
             if (planesState[callsign]) {
                 map.setView([planesState[callsign].curLat, planesState[callsign].curLon], 11);
                 planesState[callsign].marker.openPopup();
+                const p = planesState[callsign].planeRef;
+                if (p) {
+                    const tgt = activeFilter === 'sun' ? p.sun : (activeFilter === 'all' ? p.primary : p.moon);
+                    if (tgt && tgt.tca_seconds > 0 && (tgt.is_transit || tgt.is_close)) {
+                        renderTcaTrajectory(p, tgt);
+                    }
+                }
             }
+            renderAircraftCards();
+            tickCountdowns();
         }
 
         document.getElementById('lead-display').innerText = (userLeadSec >= 0 ? '+' : '') + userLeadSec.toFixed(1) + 's';
         document.getElementById('obs-coords').innerText = `${observerLat.toFixed(4)}, ${observerLon.toFixed(4)}`;
-        document.getElementById('header-moon-icon').innerHTML = getRealisticMoonSvgHtml(20);
-        document.getElementById('header-sun-icon').innerHTML = getRealisticSunSvgHtml(20);
+        document.getElementById('header-moon-icon').innerHTML = getRealisticMoonSvgHtml(24, 100, true);
+        document.getElementById('header-sun-icon').innerHTML = getRealisticSunSvgHtml(22);
 
         updateAltitudeDisplay();
         drawRangeRings();
@@ -1496,7 +1764,7 @@ HTML_TEMPLATE = r"""
         fetchTerrainElevation(observerLat, observerLon);
         setInterval(fetchData, 1800);
         setInterval(syncClock, 30000);
-        setInterval(updateHUDCountdowns, 120);
+        setInterval(tickCountdowns, 100);
         requestAnimationFrame(animateFrame);
     </script>
 </body>
@@ -1507,7 +1775,7 @@ if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     print("\n" + "="*60)
     print(f" [OK] LUNAR TRANSIT RADAR PRO // SILUETAS RECALIBRADAS FR24")
-    print(f" [OK] Proporción Morro-Ala compacta & Buffer 60s: ACTIVO")
+    print(f" [OK] Fase Lunar Dinámica + Cero Parpadeo + Precisión TCA")
     print(f" [OK] Servidor escuchando en puerto: {port}")
     print("="*60 + "\n")
     app.run(host='0.0.0.0', port=port, debug=False)
