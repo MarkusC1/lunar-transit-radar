@@ -667,7 +667,7 @@ def index():
     return render_template_string(HTML_TEMPLATE)
 
 # =========================================================================
-# 5. FRONTEND: CABINA TÁCTICA CON FASE LUNAR DINÁMICA Y CERO PARPADEO
+# 5. FRONTEND: FLUIDEZ SIN LAG + MOTOR DE ALERTAS TÁCTICAS
 # =========================================================================
 HTML_TEMPLATE = r"""
 <!DOCTYPE html>
@@ -702,9 +702,9 @@ HTML_TEMPLATE = r"""
         .leaflet-div-icon { background: transparent !important; border: none !important; }
 
         .obs-target { position: relative; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; pointer-events: none; }
-        .obs-sweep { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(6, 182, 212, 0.4) 0deg, transparent 60deg, transparent 360deg); animation: radar-sweep 3s linear infinite; }
-        .obs-ring { position: absolute; width: 32px; height: 32px; border-radius: 50%; background: rgba(6, 182, 212, 0.15); border: 1.5px solid #06b6d4; animation: pulse-ring 2.2s infinite ease-out; }
-        .obs-dot { width: 8px; height: 8px; border-radius: 50%; background: #22d3ee; border: 2px solid #ffffff; box-shadow: 0 0 12px #06b6d4; z-index: 10; }
+        .obs-sweep { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(6, 182, 212, 0.35) 0deg, transparent 60deg, transparent 360deg); animation: radar-sweep 3s linear infinite; }
+        .obs-ring { position: absolute; width: 32px; height: 32px; border-radius: 50%; background: rgba(6, 182, 212, 0.14); border: 1.5px solid #06b6d4; animation: pulse-ring 2.2s infinite ease-out; }
+        .obs-dot { width: 8px; height: 8px; border-radius: 50%; background: #22d3ee; border: 2px solid #ffffff; z-index: 10; }
         @keyframes pulse-ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
         @keyframes radar-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
@@ -712,7 +712,7 @@ HTML_TEMPLATE = r"""
         .tca-ring { position: absolute; width: 28px; height: 28px; border-radius: 50%; border: 2px dashed #ef4444; animation: tca-spin 3s linear infinite; }
         .tca-crosshair-h { position: absolute; width: 28px; height: 1.5px; background: rgba(239, 68, 68, 0.8); }
         .tca-crosshair-v { position: absolute; width: 1.5px; height: 28px; background: rgba(239, 68, 68, 0.8); }
-        .tca-core { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 12px #ef4444; z-index: 10; }
+        .tca-core { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; z-index: 10; }
         @keyframes tca-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
         .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; margin-bottom: 6px; background: var(--s1); border: 1px solid var(--line); border-radius: 12px; }
@@ -737,7 +737,6 @@ HTML_TEMPLATE = r"""
         .hud-card:hover { border-color: rgba(56,189,248,.35); }
         .glow-red { box-shadow: 0 0 0 1px rgba(248,113,113,.6), 0 0 18px rgba(248,113,113,.2) !important; }
         .glow-amber { box-shadow: 0 0 0 1px rgba(245,158,11,.5), 0 0 14px rgba(245,158,11,.15) !important; }
-        .plane-rotator { transition: transform 0.25s linear; will-change: transform; }
     </style>
 </head>
 <body class="p-1.5 md:p-2 flex flex-col h-[100dvh] overflow-hidden select-none">
@@ -791,7 +790,7 @@ HTML_TEMPLATE = r"""
         <div id="radar-viewport" class="lg:col-span-3 min-h-[45vh] lg:min-h-0 rounded-xl overflow-hidden border border-slate-800 relative flex flex-col">
             <div id="map" class="map-container"></div>
             
-            <div class="hidden sm:flex absolute top-2.5 right-2.5 z-[1000] bg-slate-950/90 backdrop-blur p-2 rounded-xl text-[10px] font-mono border border-slate-800 flex-col gap-1 shadow-2xl">
+            <div class="hidden sm:flex absolute top-2.5 right-2.5 z-[1000] bg-slate-950/90 p-2 rounded-xl text-[10px] font-mono border border-slate-800 flex-col gap-1 shadow-2xl">
                 <span class="font-bold text-slate-400 uppercase text-[9px] mb-0.5">FLIGHT LEVEL</span>
                 <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#ef4444]"></span> &lt; 3k ft</div>
                 <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#f97316]"></span> 3k - 10k ft</div>
@@ -801,7 +800,7 @@ HTML_TEMPLATE = r"""
                 <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#a855f7]"></span> &gt; 36k ft</div>
             </div>
 
-            <div class="absolute bottom-2.5 left-2.5 z-[1000] bg-slate-950/90 backdrop-blur px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-slate-800 text-slate-300 flex items-center gap-2">
+            <div class="absolute bottom-2.5 left-2.5 z-[1000] bg-slate-950/90 px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-slate-800 text-slate-300 flex items-center gap-2">
                 <span id="footer-vector-indicator" class="font-bold text-cyan-400">━━━━</span>
                 <span id="footer-astro-info">Optical Sight Vector Active</span>
             </div>
@@ -831,7 +830,7 @@ HTML_TEMPLATE = r"""
     <div id="settings-modal" class="fixed inset-0 z-[2000] bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 max-w-sm w-full shadow-2xl flex flex-col gap-3 font-mono">
             <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-                <h3 class="font-bold text-sm text-cyan-400">⚙️ Calibración de Observación</h3>
+                <h3 class="font-bold text-sm text-cyan-400">⚙️ Calibración y Alertas</h3>
                 <button onclick="toggleSettingsModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
             </div>
             
@@ -859,9 +858,25 @@ HTML_TEMPLATE = r"""
                 </div>
             </div>
 
-            <div class="flex justify-between items-center bg-slate-950 p-2 rounded-xl border border-slate-800">
-                <span class="text-[10px] text-slate-300 font-bold">🔊 Audio Radar</span>
-                <button onclick="testAudioSystem()" class="px-2 py-1 bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 rounded text-[10px] font-bold">🔔 Probar</button>
+            <div class="flex flex-col gap-2.5 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] text-slate-300 font-bold uppercase">🔊 Volumen Radar</span>
+                    <span id="volume-display" class="text-[10px] text-cyan-300 font-bold tabular-nums">75%</span>
+                </div>
+                <input id="volume-slider" type="range" min="10" max="100" step="5" value="75" oninput="onVolumeChange(this.value)" class="w-full accent-cyan-400 cursor-pointer">
+                
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] text-slate-300 font-bold uppercase">🗣️ Idioma Voz</span>
+                    <select id="voice-lang-select" onchange="onVoiceLangChange(this.value)" class="bg-slate-900 text-cyan-300 text-[10px] px-2 py-1 rounded border border-slate-700 font-bold">
+                        <option value="es">Español</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5 pt-1">
+                    <button onclick="testAudioSystem()" class="px-2 py-1.5 bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 rounded text-[10px] font-bold">🔔 Probar Audio</button>
+                    <button onclick="testCountdownSequence()" class="px-2 py-1.5 bg-amber-950 hover:bg-amber-900 text-amber-300 border border-amber-800 rounded text-[10px] font-bold">⏱️ Simular 5..T0</button>
+                </div>
             </div>
 
             <div class="flex justify-between items-center pt-2 border-t border-slate-800">
@@ -879,6 +894,8 @@ HTML_TEMPLATE = r"""
         let terrainElevationM = parseFloat(localStorage.getItem('obs_terrain_m') || 145.0);
         let buildingOffsetM = parseFloat(localStorage.getItem('obs_building_m') || 0.0);
         let userLeadSec = parseFloat(localStorage.getItem('user_lead_sec') || 6.0);
+        let masterVolume = parseFloat(localStorage.getItem('radar_volume') || 0.75);
+        let voiceLang = localStorage.getItem('radar_voice_lang') || 'es';
 
         let activeFilter = 'moon';
         let alertsOnlyMode = false;
@@ -886,11 +903,17 @@ HTML_TEMPLATE = r"""
         let selectedCallsign = null;
         let serverClockDelta = 0.0;
         let audioEnabled = true, voiceEnabled = true;
-        let audioContext = null, lastBeepedFlight = '';
         
-        let detectedTransits = new Set(), spokenCountdowns = new Set();
+        let audioContext = null, masterGainNode = null, masterCompressor = null;
+        let detectedTransits = new Set();
+        let detectedClosePasses = new Set();
+        let spokenCountdowns = new Set();
+        let firedTransitMoments = {};
         let tcaSmoothedEpochs = {};
         let lastMoonPhaseSig = '';
+
+        let isMapMoving = false;
+        let pendingApplyData = null;
 
         let sunDataGlobal = { azimuth: 0, elevation: 0, visible: false, radius_deg: 0.26 };
         let moonDataGlobal = { azimuth: 0, elevation: 0, visible: false, radius_deg: 0.26, illumination_pct: 50.0, waxing: true, phase_name: '' };
@@ -906,16 +929,206 @@ HTML_TEMPLATE = r"""
         let activeAircraftData = [];
         let cardRenderEntries = [];
 
-        function initAndUnlockAudio() {
-            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            if (audioContext && audioContext.state === 'suspended') audioContext.resume();
+        // =====================================================================
+        // MOTOR DE AUDIO TÁCTICO Y VOZ AERONÁUTICA
+        // =====================================================================
+        const AIRLINE_MAP = {
+            'IBE': 'Iberia', 'IBS': 'Iberia Express', 'ANE': 'Air Nostrum',
+            'VLG': 'Vueling', 'RYR': 'Ryanair', 'AEA': 'Air Europa',
+            'EZY': 'EasyJet', 'EJU': 'EasyJet', 'EZS': 'EasyJet',
+            'AFR': 'Air France', 'BAW': 'Speedbird', 'DLH': 'Lufthansa',
+            'KLM': 'KLM', 'TAP': 'Air Portugal', 'SWR': 'Swiss',
+            'VOE': 'Volotea', 'TRA': 'Transavia', 'TVF': 'Transavia',
+            'AAL': 'American', 'UAL': 'United', 'DAL': 'Delta',
+            'QTR': 'Qatari', 'UAE': 'Emirates', 'THY': 'Turkish',
+            'WZZ': 'Wizz Air', 'EIN': 'Shamrock', 'SAS': 'Scandinavian'
+        };
+
+        function formatCallsignForSpeech(cs) {
+            const clean = String(cs || '').trim().toUpperCase();
+            if (clean.length >= 4 && /^[A-Z]{3}/.test(clean)) {
+                const prefix = clean.slice(0, 3);
+                const rest = clean.slice(3).split('').join(' ');
+                if (AIRLINE_MAP[prefix]) {
+                    return `${AIRLINE_MAP[prefix]} ${rest}`;
+                }
+            }
+            return clean.split('').join(' ');
         }
+
+        function ensureAudioGraph() {
+            if (!audioContext) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return null;
+                audioContext = new Ctx();
+                masterCompressor = audioContext.createDynamicsCompressor();
+                masterCompressor.threshold.value = -14;
+                masterCompressor.knee.value = 18;
+                masterCompressor.ratio.value = 6;
+                masterGainNode = audioContext.createGain();
+                masterGainNode.gain.value = masterVolume;
+                masterCompressor.connect(masterGainNode);
+                masterGainNode.connect(audioContext.destination);
+            }
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            return audioContext;
+        }
+
         ['click', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => {
-            window.addEventListener(ev, initAndUnlockAudio, { passive: true });
+            window.addEventListener(ev, ensureAudioGraph, { passive: true });
         });
 
-        map = L.map('map', { preferCanvas: true, zoomControl: false }).setView([observerLat, observerLon], 10);
+        function playEnvelopeTone({ freq, endFreq = null, type = 'sine', startOffset = 0, duration = 0.22, gain = 0.22, attack = 0.012 }) {
+            if (!audioEnabled) return;
+            const ctx = ensureAudioGraph();
+            if (!ctx || !masterCompressor) return;
+            try {
+                const t0 = ctx.currentTime + startOffset;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t0);
+                if (endFreq !== null) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + duration);
+                }
+                g.gain.setValueAtTime(0.0001, t0);
+                g.gain.linearRampToValueAtTime(gain, t0 + Math.min(attack, duration * 0.4));
+                g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+                osc.connect(g);
+                g.connect(masterCompressor);
+                osc.start(t0);
+                osc.stop(t0 + duration + 0.02);
+            } catch (e) {}
+        }
+
+        function playRadarLockChime() {
+            // Doble pulso claro de detección de tránsito
+            playEnvelopeTone({ freq: 880, type: 'triangle', startOffset: 0.0, duration: 0.16, gain: 0.20 });
+            playEnvelopeTone({ freq: 1318.5, type: 'sine', startOffset: 0.13, duration: 0.28, gain: 0.24 });
+        }
+
+        function playClosePassPing() {
+            // Ping sonar discreto para aproximación cercana
+            playEnvelopeTone({ freq: 620, endFreq: 540, type: 'sine', startOffset: 0.0, duration: 0.28, gain: 0.12 });
+        }
+
+        function playPreWarningChime() {
+            // Campana de atención previa (3 min / 1 min)
+            playEnvelopeTone({ freq: 587.33, type: 'sine', startOffset: 0.0, duration: 0.18, gain: 0.18 });
+            playEnvelopeTone({ freq: 880.0, type: 'sine', startOffset: 0.14, duration: 0.26, gain: 0.20 });
+        }
+
+        function playCountdownPip(sec) {
+            if (sec === 10) {
+                playEnvelopeTone({ freq: 784, type: 'triangle', startOffset: 0.0, duration: 0.08, gain: 0.16, attack: 0.006 });
+                playEnvelopeTone({ freq: 784, type: 'triangle', startOffset: 0.11, duration: 0.08, gain: 0.16, attack: 0.006 });
+                return;
+            }
+            const pitchMap = { 5: 880, 4: 987.77, 3: 1108.73, 2: 1244.51, 1: 1396.91 };
+            const f = pitchMap[sec] || 1046.5;
+            playEnvelopeTone({ freq: f, type: 'sine', startOffset: 0.0, duration: 0.11, gain: 0.22, attack: 0.006 });
+            playEnvelopeTone({ freq: f * 2, type: 'sine', startOffset: 0.0, duration: 0.09, gain: 0.06, attack: 0.005 });
+        }
+
+        function playTransitMomentCue() {
+            // Acorde armónico + pulso de confirmación de disparo en T-0
+            [880, 1108.73, 1318.51, 1760].forEach((f, idx) => {
+                playEnvelopeTone({ freq: f, type: idx === 0 ? 'triangle' : 'sine', startOffset: 0.0, duration: 0.55, gain: 0.14, attack: 0.008 });
+            });
+            playEnvelopeTone({ freq: 1760, type: 'sine', startOffset: 0.20, duration: 0.35, gain: 0.18, attack: 0.008 });
+        }
+
+        function speak(text, delayMs = 0, priority = false) {
+            if (!voiceEnabled || !('speechSynthesis' in window)) return;
+            ensureAudioGraph();
+            const run = () => {
+                if (priority) window.speechSynthesis.cancel();
+                const msg = new SpeechSynthesisUtterance(text);
+                msg.lang = voiceLang === 'es' ? 'es-ES' : 'en-US';
+                msg.rate = 1.06;
+                msg.volume = masterVolume;
+                window.speechSynthesis.speak(msg);
+            };
+            if (delayMs > 0) setTimeout(run, delayMs);
+            else run();
+        }
+
+        function txtMsg(key, flightSpeech = '') {
+            if (voiceLang === 'es') {
+                switch (key) {
+                    case 'detected': return `Tránsito detectado: ${flightSpeech}`;
+                    case '3min': return `Atención: tránsito en tres minutos`;
+                    case '1min': return `Aviso: tránsito en sesenta segundos`;
+                    case '10sec': return `Diez segundos`;
+                    case 'active': return `Radar de voz activo`;
+                    case 'test': return `Sistema de audio y alertas tácticas operativo`;
+                }
+            } else {
+                switch (key) {
+                    case 'detected': return `Transit lock: ${flightSpeech}`;
+                    case '3min': return `Transit in three minutes`;
+                    case '1min': return `Warning, transit in sixty seconds`;
+                    case '10sec': return `Ten seconds`;
+                    case 'active': return `Vocal radar active`;
+                    case 'test': return `Radar audio and tactical alerts ready`;
+                }
+            }
+            return '';
+        }
+
+        function onVolumeChange(val) {
+            masterVolume = Math.max(0.1, Math.min(1.0, parseFloat(val) / 100.0));
+            localStorage.setItem('radar_volume', masterVolume.toString());
+            document.getElementById('volume-display').innerText = `${Math.round(masterVolume * 100)}%`;
+            if (masterGainNode) masterGainNode.gain.value = masterVolume;
+        }
+
+        function onVoiceLangChange(lang) {
+            voiceLang = lang === 'en' ? 'en' : 'es';
+            localStorage.setItem('radar_voice_lang', voiceLang);
+        }
+
+        function testAudioSystem() {
+            ensureAudioGraph();
+            playPreWarningChime();
+            speak(txtMsg('test'), 320, true);
+        }
+
+        function testCountdownSequence() {
+            ensureAudioGraph();
+            [5, 4, 3, 2, 1].forEach((s, idx) => {
+                setTimeout(() => playCountdownPip(s), idx * 650);
+            });
+            setTimeout(() => playTransitMomentCue(), 5 * 650);
+        }
+
+        // =====================================================================
+        // MAPA LEAFLET + GESTIÓN ANTI-LAG
+        // =====================================================================
+        map = L.map('map', {
+            preferCanvas: true,
+            zoomControl: false,
+            zoomAnimation: true,
+            markerZoomAnimation: true
+        }).setView([observerLat, observerLon], 10);
         L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        map.on('movestart zoomstart', () => {
+            isMapMoving = true;
+        });
+
+        map.on('moveend zoomend', () => {
+            isMapMoving = false;
+            if (pendingApplyData) {
+                const d = pendingApplyData;
+                pendingApplyData = null;
+                applyData(d);
+            } else {
+                updateVisiblePlanePositions(true);
+            }
+        });
 
         const cartoDarkLayer = L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${CARTO_KEY}`, {
             subdomains: 'abcd', maxZoom: 20, attribution: '&copy; CARTO &bull; ADS-B OpenData'
@@ -979,7 +1192,12 @@ HTML_TEMPLATE = r"""
         function toggleSettingsModal() {
             const m = document.getElementById('settings-modal');
             m.classList.toggle('hidden'); m.classList.toggle('flex');
-            if (!m.classList.contains('hidden')) updateAltitudeDisplay();
+            if (!m.classList.contains('hidden')) {
+                updateAltitudeDisplay();
+                document.getElementById('volume-slider').value = Math.round(masterVolume * 100);
+                document.getElementById('volume-display').innerText = `${Math.round(masterVolume * 100)}%`;
+                document.getElementById('voice-lang-select').value = voiceLang;
+            }
         }
 
         function calculateModalTotalAlt() {
@@ -1003,12 +1221,6 @@ HTML_TEMPLATE = r"""
 
         function detectTerrainAuto() {
             fetchTerrainElevation(observerLat, observerLon, true);
-        }
-
-        function testAudioSystem() {
-            initAndUnlockAudio();
-            playChime();
-            speak("Radar audio and vocal alerts active");
         }
 
         function setFilterMode(mode) {
@@ -1044,70 +1256,13 @@ HTML_TEMPLATE = r"""
         function toggleVoice() {
             voiceEnabled = !voiceEnabled;
             document.getElementById('voice-btn').classList.toggle('on', voiceEnabled);
-            if (voiceEnabled) speak("Vocal radar active");
-        }
-
-        function speak(text) {
-            if (!voiceEnabled || !('speechSynthesis' in window)) return;
-            initAndUnlockAudio();
-            window.speechSynthesis.cancel();
-            const msg = new SpeechSynthesisUtterance(text);
-            msg.rate = 1.05;
-            window.speechSynthesis.speak(msg);
+            if (voiceEnabled) speak(txtMsg('active'), 0, true);
         }
 
         function toggleAudio() {
             audioEnabled = !audioEnabled;
             document.getElementById('audio-btn').classList.toggle('on', audioEnabled);
-            if (audioEnabled) { initAndUnlockAudio(); playChime(); }
-        }
-
-        function playChime() {
-            if (!audioEnabled) return;
-            initAndUnlockAudio();
-            try {
-                const now = audioContext.currentTime;
-                [523.25, 659.25, 783.99].forEach((freq, i) => {
-                    const osc = audioContext.createOscillator();
-                    const gain = audioContext.createGain();
-                    osc.frequency.value = freq;
-                    gain.gain.setValueAtTime(0.12, now + i * 0.08);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
-                    osc.connect(gain); gain.connect(audioContext.destination);
-                    osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.3);
-                });
-            } catch (e) {}
-        }
-
-        function playTone(freq, dur) {
-            if (!audioEnabled) return;
-            initAndUnlockAudio();
-            try {
-                const osc = audioContext.createOscillator();
-                const gain = audioContext.createGain();
-                osc.frequency.value = freq;
-                gain.gain.setValueAtTime(0.15, audioContext.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + dur);
-                osc.connect(gain); gain.connect(audioContext.destination);
-                osc.start(); osc.stop(audioContext.currentTime + dur);
-            } catch (e) {}
-        }
-
-        function playTransitChord() {
-            if (!audioEnabled) return;
-            initAndUnlockAudio();
-            try {
-                const now = audioContext.currentTime;
-                [880, 1108.73, 1318.51, 1760].forEach(f => {
-                    const osc = audioContext.createOscillator();
-                    const gain = audioContext.createGain();
-                    osc.frequency.value = f;
-                    gain.gain.setValueAtTime(0.14, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-                    osc.connect(gain); gain.connect(audioContext.destination);
-                    osc.start(now); osc.stop(now + 0.65);
-                });
-            } catch (e) {}
+            if (audioEnabled) { ensureAudioGraph(); playPreWarningChime(); }
         }
 
         async function fetchTerrainElevation(lat, lon, forceUpdate = false) {
@@ -1176,33 +1331,33 @@ HTML_TEMPLATE = r"""
         }
 
         // =====================================================================
-        // SILUETA FR24 EXACTA: MORRO COMPACTO Y ROTACIÓN FLUIDA SIN PARPADEO
+        // SILUETA FR24 LIGERA PARA GPU (SIN BACKDROP-BLUR NI DROP-SHADOW MASIVO)
         // =====================================================================
         function planeIconHtml(plane) {
             const { anyT, anyC, color } = getPlaneStateFlags(plane);
             
-            let filterStyle = 'filter: drop-shadow(0 1.5px 3px rgba(0,0,0,0.85));';
-            let labelBorder = 'border-slate-700/60';
+            let filterStyle = '';
+            let labelBorder = 'border-slate-700/70';
             let labelText = 'text-slate-100';
-            let labelBg = 'bg-[#0b1325]/90';
+            let labelBg = 'bg-[#09101f]/90';
 
             if (anyT) {
-                filterStyle = 'filter: drop-shadow(0 0 7px #ef4444) drop-shadow(0 2px 4px rgba(0,0,0,0.9));';
-                labelBorder = 'border-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]';
+                filterStyle = 'filter: drop-shadow(0 0 6px #ef4444);';
+                labelBorder = 'border-red-500';
                 labelText = 'text-red-300';
-                labelBg = 'bg-red-950/90';
+                labelBg = 'bg-red-950/95';
             } else if (anyC) {
-                filterStyle = 'filter: drop-shadow(0 0 5px #f59e0b) drop-shadow(0 2px 4px rgba(0,0,0,0.9));';
-                labelBorder = 'border-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)]';
+                filterStyle = 'filter: drop-shadow(0 0 4px #f59e0b);';
+                labelBorder = 'border-amber-500';
                 labelText = 'text-amber-300';
-                labelBg = 'bg-amber-950/90';
+                labelBg = 'bg-amber-950/95';
             }
 
             return `
                 <div style="position:relative; width:36px; height:36px; display:flex; align-items:center; justify-content:center;">
                     <div class="plane-rotator" style="width:36px; height:36px; display:flex; align-items:center; justify-content:center; transform: rotate(${plane.track}deg); transform-origin: 50% 50%; ${filterStyle}">
                         <svg viewBox="0 0 100 100" width="30" height="30">
-                            <path fill="${color}" stroke="#030712" stroke-width="1.2" stroke-linejoin="round" d="
+                            <path fill="${color}" stroke="#030712" stroke-width="1.35" stroke-linejoin="round" d="
                                 M 50.0, 12.0
                                 C 53.2, 12.0  55.0, 16.0  55.0, 24.0
                                 L 55.0, 34.0
@@ -1239,7 +1394,7 @@ HTML_TEMPLATE = r"""
                             "/>
                         </svg>
                     </div>
-                    <div class="absolute left-[32px] px-1.5 py-0.5 rounded border ${labelBorder} ${labelBg} ${labelText} text-[10px] font-bold font-mono tracking-wider pointer-events-none select-none whitespace-nowrap shadow-md backdrop-blur-sm">
+                    <div class="absolute left-[32px] px-1.5 py-0.5 rounded border ${labelBorder} ${labelBg} ${labelText} text-[10px] font-bold font-mono tracking-wider pointer-events-none select-none whitespace-nowrap shadow">
                         ${plane.callsign}
                     </div>
                 </div>
@@ -1265,7 +1420,7 @@ HTML_TEMPLATE = r"""
             const litPath = buildMoonLitPath(illumPct, waxing, 50, 50, 45);
             const uid = `mclip_${size}_${Math.round(illumPct * 10)}_${waxing ? 1 : 0}`;
             return `
-                <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 8px rgba(56,189,248,0.65));">
+                <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 6px rgba(56,189,248,0.55));">
                     <svg viewBox="0 0 100 100" width="${size}" height="${size}">
                         <defs><clipPath id="${uid}"><circle cx="50" cy="50" r="45"/></clipPath></defs>
                         <circle cx="50" cy="50" r="45" fill="#172033" stroke="#38bdf8" stroke-width="2"/>
@@ -1283,7 +1438,7 @@ HTML_TEMPLATE = r"""
 
         function getRealisticSunSvgHtml(size = 38) {
             return `
-                <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 10px rgba(245,158,11,0.85));">
+                <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 8px rgba(245,158,11,0.75));">
                     <svg viewBox="0 0 100 100" width="${size}" height="${size}">
                         <circle cx="50" cy="50" r="44" fill="none" stroke="#fef08a" stroke-width="1.5" stroke-dasharray="4, 4" opacity="0.8" />
                         <circle cx="50" cy="50" r="38" fill="#f59e0b" stroke="#fde047" stroke-width="2" />
@@ -1384,9 +1539,6 @@ HTML_TEMPLATE = r"""
             </div>`;
         }
 
-        // =====================================================================
-        // DIAGRAMA DE CORTE DE CUERDA CON FASE LUNAR REAL
-        // =====================================================================
         function renderTransitDiscDiagram(target) {
             const isSun = target.target === 'sun';
             const bodyColor = isSun ? '#fbbf24' : '#38bdf8';
@@ -1449,7 +1601,12 @@ HTML_TEMPLATE = r"""
                 }
                 feedBadge.dataset.state = 'ok';
                 feedBadge.innerText = (data.source_feed || 'ONLINE').toUpperCase();
-                applyData(data);
+
+                if (isMapMoving) {
+                    pendingApplyData = data;
+                } else {
+                    applyData(data);
+                }
             } catch (err) {
                 feedBadge.dataset.state = 'bad';
                 feedBadge.innerText = err.name === 'AbortError' ? 'TIMEOUT' : 'OFFLINE';
@@ -1511,7 +1668,7 @@ HTML_TEMPLATE = r"""
                 if (!st) {
                     const marker = L.marker([pl, po], { icon: L.divIcon({ className: '', html: planeIconHtml(plane), iconSize: [36, 36], iconAnchor: [18, 18] }) }).addTo(map);
                     marker.bindPopup(popupHtml(plane));
-                    st = planesState[k] = { marker, curLat: pl, curLon: po, iconSig: sig, planeRef: plane };
+                    st = planesState[k] = { marker, curLat: pl, curLon: po, iconSig: sig, lastTrack: plane.track, planeRef: plane };
                     marker.on('popupopen', () => {
                         if (st.planeRef) marker.setPopupContent(popupHtml(st.planeRef));
                     });
@@ -1520,10 +1677,12 @@ HTML_TEMPLATE = r"""
                     if (st.iconSig !== sig) {
                         st.marker.setIcon(L.divIcon({ className: '', html: planeIconHtml(plane), iconSize: [36, 36], iconAnchor: [18, 18] }));
                         st.iconSig = sig;
-                    } else {
+                        st.lastTrack = plane.track;
+                    } else if (Math.abs(plane.track - st.lastTrack) >= 0.5) {
                         const el = st.marker.getElement();
                         const rot = el ? el.querySelector('.plane-rotator') : null;
                         if (rot) rot.style.transform = `rotate(${plane.track}deg)`;
+                        st.lastTrack = plane.track;
                     }
                     if (st.marker.isPopupOpen()) {
                         st.marker.setPopupContent(popupHtml(plane));
@@ -1547,16 +1706,22 @@ HTML_TEMPLATE = r"""
             tickCountdowns();
         }
 
-        function animateFrame() {
+        // Actualización a ~10 Hz (100 ms), pausada al mover el mapa y solo en viewport visible
+        function updateVisiblePlanePositions(forceAll = false) {
+            if (isMapMoving && !forceAll) return;
             const now = syncedNow();
+            const bounds = map.getBounds().pad(0.25);
+
             for (const k in planesState) {
                 const p = planesState[k];
                 if (p.baseLat === undefined) continue;
                 const [la, lo] = projectLL(p.baseLat, p.baseLon, p.speedMs, p.trackRad, Math.max(-1.0, Math.min(8.0, now - p.tRef)));
-                p.curLat = la; p.curLon = lo;
-                p.marker.setLatLng([la, lo]);
+                p.curLat = la;
+                p.curLon = lo;
+                if (forceAll || bounds.contains([la, lo])) {
+                    p.marker.setLatLng([la, lo]);
+                }
             }
-            requestAnimationFrame(animateFrame);
         }
 
         function getFilteredSortedDisplayList() {
@@ -1681,7 +1846,7 @@ HTML_TEMPLATE = r"""
             const now = syncedNow();
 
             cardRenderEntries.forEach(entry => {
-                const { plane, target, smoothedEpoch, isTransit, elemId } = entry;
+                const { plane, target, smoothedEpoch, isTransit, isClose, elemId } = entry;
                 const remaining = Math.max(0.0, smoothedEpoch - now);
 
                 const mins = Math.floor(remaining / 60);
@@ -1693,26 +1858,49 @@ HTML_TEMPLATE = r"""
                     timerEl.innerText = timerStr;
                 }
 
+                const flightKey = `${plane.callsign}-${target.target}`;
+
+                if (isClose && !isTransit && remaining > 0 && remaining <= 90) {
+                    if (!detectedClosePasses.has(flightKey)) {
+                        detectedClosePasses.add(flightKey);
+                        playClosePassPing();
+                    }
+                }
+
                 if (isTransit) {
-                    const flightKey = `${plane.callsign}-${target.target}`;
                     if (!detectedTransits.has(flightKey)) {
                         detectedTransits.add(flightKey);
-                        playChime();
-                        speak(`Transit detected for flight ${plane.callsign}`);
+                        playRadarLockChime();
+                        speak(txtMsg('detected', formatCallsignForSpeech(plane.callsign)), 350, false);
                     }
 
                     const wholeSec = Math.floor(remaining);
                     const alertKey = `${flightKey}-${wholeSec}`;
                     if (!spokenCountdowns.has(alertKey) && remaining > 0) {
-                        if (wholeSec === 180) { spokenCountdowns.add(alertKey); playChime(); speak("Transit in 3 minutes"); }
-                        else if (wholeSec === 60) { spokenCountdowns.add(alertKey); playChime(); speak("Warning, transit in 60 seconds"); }
-                        else if (wholeSec === 10) { spokenCountdowns.add(alertKey); speak("10 seconds"); }
-                        else if ([5, 4, 3, 2, 1].includes(wholeSec)) { spokenCountdowns.add(alertKey); playTone(1100 + (5 - wholeSec) * 120, 0.08); }
+                        if (wholeSec === 180) {
+                            spokenCountdowns.add(alertKey);
+                            playPreWarningChime();
+                            speak(txtMsg('3min'), 350, false);
+                        } else if (wholeSec === 60) {
+                            spokenCountdowns.add(alertKey);
+                            playPreWarningChime();
+                            speak(txtMsg('1min'), 350, true);
+                        } else if (wholeSec === 10) {
+                            spokenCountdowns.add(alertKey);
+                            playCountdownPip(10);
+                            speak(txtMsg('10sec'), 180, true);
+                        } else if ([5, 4, 3, 2, 1].includes(wholeSec)) {
+                            spokenCountdowns.add(alertKey);
+                            playCountdownPip(wholeSec);
+                        }
                     }
 
-                    if (remaining <= 0.2 && lastBeepedFlight !== flightKey) {
-                        playTransitChord();
-                        lastBeepedFlight = flightKey;
+                    if (remaining <= 0.2 && target.tca_seconds >= 0) {
+                        const lastFired = firedTransitMoments[flightKey] || 0;
+                        if (now - lastFired > 45.0) {
+                            firedTransitMoments[flightKey] = now;
+                            playTransitMomentCue();
+                        }
                     }
                 }
             });
@@ -1765,7 +1953,7 @@ HTML_TEMPLATE = r"""
         setInterval(fetchData, 1800);
         setInterval(syncClock, 30000);
         setInterval(tickCountdowns, 100);
-        requestAnimationFrame(animateFrame);
+        setInterval(() => updateVisiblePlanePositions(false), 100);
     </script>
 </body>
 </html>
@@ -1774,8 +1962,8 @@ HTML_TEMPLATE = r"""
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     print("\n" + "="*60)
-    print(f" [OK] LUNAR TRANSIT RADAR PRO // SILUETAS RECALIBRADAS FR24")
-    print(f" [OK] Fase Lunar Dinámica + Cero Parpadeo + Precisión TCA")
+    print(f" [OK] LUNAR TRANSIT RADAR PRO // ULTRA FLUIDO + AUDIO TÁCTICO")
+    print(f" [OK] Fase Lunar Dinámica + Cero Lag Pan/Zoom + Alertas ADSR")
     print(f" [OK] Servidor escuchando en puerto: {port}")
     print("="*60 + "\n")
     app.run(host='0.0.0.0', port=port, debug=False)
